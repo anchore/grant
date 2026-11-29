@@ -126,6 +126,32 @@ func TestPolicy_IsLicensePermitted_RegexStyle(t *testing.T) {
 	}
 }
 
+func TestPolicy_IsLicensePermitted_MixedRegexStyle(t *testing.T) {
+	policy := &Policy{
+		Allow: []string{".*BSD.+", "GPL.+.*-only"},
+	}
+
+	tests := []struct {
+		name    string
+		license string
+		want    bool
+	}{
+		{"leading .* and trailing .+ BSD-3-Clause", "BSD-3-Clause", true},
+		{"leading .* and trailing .+ FreeBSD-DOC", "FreeBSD-DOC", true},
+		{".+ before .* GPL-2.0-only", "GPL-2.0-only", true},
+		{".+ before .* keeps the literal suffix", "GPL-2.0-or-later", false},
+		{"denied license MIT", "MIT", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := policy.IsLicensePermitted(tt.license); got != tt.want {
+				t.Errorf("Policy.IsLicensePermitted(%q) = %v, want %v", tt.license, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestPolicy_IsLicensePermitted_EmptyAllow(t *testing.T) {
 	policy := &Policy{
 		Allow: []string{},

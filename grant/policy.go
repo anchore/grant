@@ -181,15 +181,9 @@ func safeSatisfies(license string, allowed []string) (satisfied bool) {
 // convertRegexToGlob converts common regex patterns to shell glob patterns
 // This allows users to use either regex-style (BSD.*) or glob-style (BSD-*) patterns
 func convertRegexToGlob(pattern string) string {
-	// Replace .* (regex any) with * (glob any)
-	if strings.Contains(pattern, ".*") {
-		return strings.ReplaceAll(pattern, ".*", "*")
-	}
-	// Replace .+ (regex one or more) with * (glob any)
-	if strings.Contains(pattern, ".+") {
-		return strings.ReplaceAll(pattern, ".+", "*")
-	}
-	return pattern
+	// Replace .* (regex any) and .+ (regex one or more) with * (glob any); a pattern can use both
+	pattern = strings.ReplaceAll(pattern, ".*", "*")
+	return strings.ReplaceAll(pattern, ".+", "*")
 }
 
 // IsPackageIgnored checks if a software package should be ignored based on ignore-packages patterns
