@@ -2,6 +2,7 @@ package grant
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -182,6 +183,14 @@ func mergeDuplicatePackages(licensePackages map[string][]*Package, packagesNoLic
 	for _, key := range order {
 		unique = append(unique, merged[key])
 	}
+	// licensePackages is keyed by license and syft enumerates its package collection by type, so
+	// both are maps and the entries above arrive in a different order on every run. Order them by
+	// the identity they were merged on, so the evaluation result and the findings of list are the
+	// same every time.
+	sort.Slice(unique, func(i, j int) bool {
+		a, b := unique[i], unique[j]
+		return packageKey(a.Group, a.Name, a.Version, a.Type) < packageKey(b.Group, b.Name, b.Version, b.Type)
+	})
 	return unique, mergedDeclared
 }
 
