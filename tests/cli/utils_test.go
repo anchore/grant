@@ -58,8 +58,20 @@ func repoRoot(tb testing.TB) string {
 // arguments, returning stdout, stderr, and the process exit code separately
 func runGrant(t testing.TB, stdin string, args ...string) (stdout, stderr string, exitCode int) {
 	t.Helper()
+	return runGrantIn(t, "", nil, stdin, args...)
+}
+
+// runGrantIn is runGrant with a working directory and extra environment
+// variables, for tests that depend on config file discovery. An empty dir keeps
+// the current directory.
+func runGrantIn(t testing.TB, dir string, env []string, stdin string, args ...string) (stdout, stderr string, exitCode int) {
+	t.Helper()
 
 	cmd := exec.Command(grantBinaryLocation(t), args...)
+	cmd.Dir = dir
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}

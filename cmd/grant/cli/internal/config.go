@@ -10,6 +10,7 @@ import (
 	"github.com/mitchellh/go-homedir"
 
 	"github.com/anchore/grant/grant"
+	"github.com/anchore/grant/internal/log"
 )
 
 // resolvedConfigPath stores the path of the config file that was actually loaded
@@ -132,6 +133,7 @@ func loadPolicyConfig(configFile string) (*grant.Policy, error) {
 			}
 			// Continue looking if this file exists but is invalid
 			// Log the error but don't fail the entire process
+			log.Warnf("skipping invalid config file %s: %v", location, err)
 		}
 	}
 
