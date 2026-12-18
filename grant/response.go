@@ -256,38 +256,31 @@ func buildEvaluationFindings(evalResult *EvaluationResult) EvaluationFindings {
 		Packages: []PackageFinding{},
 	}
 
-	packageMap := make(map[string]PackageFinding)
+	// the findings were collected into a map and read back out of it, which reported the same
+	// packages in a different order on every run
+	seen := make(map[string]bool)
+	add := func(finding PackageFinding) {
+		key := packageKey(finding.Group, finding.Name, finding.Version, finding.Type)
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		findings.Packages = append(findings.Packages, finding)
+	}
 
 	// Add allowed packages
 	for _, pkg := range evalResult.AllowedPackages {
-		finding := packageToFinding(pkg.Package, DecisionAllow)
-		key := packageKey(finding.Group, finding.Name, finding.Version, finding.Type)
-		if _, exists := packageMap[key]; !exists {
-			packageMap[key] = finding
-		}
+		add(packageToFinding(pkg.Package, DecisionAllow))
 	}
 
 	// Add denied packages
 	for _, pkg := range evalResult.DeniedPackages {
-		finding := packageToFindingWithDeniedLicenses(pkg.Package, DecisionDeny, pkg.DeniedLicenses)
-		key := packageKey(finding.Group, finding.Name, finding.Version, finding.Type)
-		if _, exists := packageMap[key]; !exists {
-			packageMap[key] = finding
-		}
+		add(packageToFindingWithDeniedLicenses(pkg.Package, DecisionDeny, pkg.DeniedLicenses))
 	}
 
 	// Add ignored packages
 	for _, pkg := range evalResult.IgnoredPackages {
-		finding := packageToFinding(pkg.Package, DecisionIgnore)
-		key := packageKey(finding.Group, finding.Name, finding.Version, finding.Type)
-		if _, exists := packageMap[key]; !exists {
-			packageMap[key] = finding
-		}
-	}
-
-	// Convert map back to slice
-	for _, finding := range packageMap {
-		findings.Packages = append(findings.Packages, finding)
+		add(packageToFinding(pkg.Package, DecisionIgnore))
 	}
 
 	return findings
