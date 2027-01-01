@@ -2,6 +2,9 @@ package grant
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestLoadPolicy(t *testing.T) {
@@ -290,4 +293,66 @@ func TestPolicy_PatternSyntax(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUnknownPolicyFields(t *testing.T) {
+	tests := []struct {
+		name string
+		yaml string
+		want []string
+	}{
+		{
+			name: "no unknown fields",
+			yaml: "allow:\n  - MIT\nrequire-license: true\n",
+		},
+		{
+			name: "a mistyped key",
+			yaml: "allow:\n  - MIT\nrequre-license: true\n",
+			want: []string{"requre-license"},
+		},
+		{
+			name: "unknown keys keep document order",
+			yaml: "zeta: 1\nallow: [MIT]\nalpha: 2\n",
+			want: []string{"zeta", "alpha"},
+		},
+		{
+			name: "invalid yaml is left to the loader",
+			yaml: "allow: [\n",
+		},
+		{
+			name: "not a mapping",
+			yaml: "- MIT\n",
+		},
+		{
+			name: "empty document",
+			yaml: "",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, UnknownPolicyFields([]byte(tt.yaml)))
+		})
+	}
+}
+
+func TestLoadPolicy_keepsKnownFieldsWhenAKeyIsUnknown(t *testing.T) {
+	policy, err := LoadPolicy([]byte("allow:\n  - MIT\nrequre-license: true\n"))
+	require.NoError(t, err)
+
+	// the typo does nothing, which is why it has to be reported; the rest of the policy still applies
+	assert.Equal(t, []string{"MIT"}, policy.Allow)
+	assert.False(t, policy.RequireLicense)
+}
+
+func TestLoadPolicyStrict_rejectsUnknownFields(t *testing.T) {
+	_, err := LoadPolicyStrict([]byte("allow:\n  - MIT\nrequre-license: true\n"))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "requre-license")
+}
+
+func TestLoadPolicyStrict_acceptsKnownFields(t *testing.T) {
+	policy, err := LoadPolicyStrict([]byte("allow:\n  - MIT\nrequire-license: true\n"))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"MIT"}, policy.Allow)
+	assert.True(t, policy.RequireLicense)
 }
