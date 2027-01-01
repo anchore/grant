@@ -9,6 +9,8 @@ import (
 
 	"github.com/github/go-spdx/v2/spdxexp"
 	"gopkg.in/yaml.v3"
+
+	"github.com/anchore/grant/internal/log"
 )
 
 // Policy represents a simplified grant policy that can be decoded from YAML.
@@ -225,13 +227,63 @@ func (p *Policy) isPackageIgnored(pkg Package) bool {
 	return false
 }
 
-// LoadPolicy loads a policy from YAML bytes
+// policyFields are the keys a policy document may set. YAML decoding ignores anything else, so without
+// this list a mistyped key ("requre-license: true") loads as a policy that does not require licenses,
+// with nothing said about it, and the check it was written to enforce passes.
+var policyFields = map[string]struct{}{
+	"allow":                     {},
+	"ignore-packages":           {},
+	"require-license":           {},
+	"require-known-license":     {},
+	"ignore-concluded-licenses": {},
+}
+
+// UnknownPolicyFields returns the top-level keys in a policy document that no policy field claims, in
+// the order they appear. A document that is not valid YAML has no readable keys, so it returns nil and
+// leaves the error to LoadPolicy.
+func UnknownPolicyFields(data []byte) []string {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return nil
+	}
+	if doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 {
+		return nil
+	}
+	root := doc.Content[0]
+	if root.Kind != yaml.MappingNode {
+		return nil
+	}
+	var unknown []string
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		if _, ok := policyFields[root.Content[i].Value]; !ok {
+			unknown = append(unknown, root.Content[i].Value)
+		}
+	}
+	return unknown
+}
+
+// LoadPolicy loads a policy from YAML bytes. Keys the policy does not define are reported and ignored,
+// so the rest of the policy still applies: a policy file found by discovery has no other reader, and
+// dropping it over one unknown key would silently fall back to the default policy.
 func LoadPolicy(data []byte) (*Policy, error) {
 	var policy Policy
 	if err := yaml.Unmarshal(data, &policy); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal policy: %w", err)
 	}
+	if unknown := UnknownPolicyFields(data); len(unknown) > 0 {
+		log.Warnf("policy has unknown field(s) %s: they are ignored, check the spelling against the policy documentation", strings.Join(unknown, ", "))
+	}
 	return &policy, nil
+}
+
+// LoadPolicyStrict is LoadPolicy with unknown keys rejected. Use it for a file the user named
+// explicitly: there is no discovery fallback behind it, so a key that does nothing must fail the load
+// rather than leave the user with a policy weaker than the one they wrote.
+func LoadPolicyStrict(data []byte) (*Policy, error) {
+	if unknown := UnknownPolicyFields(data); len(unknown) > 0 {
+		return nil, fmt.Errorf("unknown policy field(s): %s", strings.Join(unknown, ", "))
+	}
+	return LoadPolicy(data)
 }
 
 // LoadPolicyFromFile loads a policy from a YAML file
@@ -241,4 +293,13 @@ func LoadPolicyFromFile(filename string) (*Policy, error) {
 		return nil, fmt.Errorf("failed to read policy file: %w", err)
 	}
 	return LoadPolicy(data)
+}
+
+// LoadPolicyFromFileStrict is LoadPolicyFromFile with unknown keys rejected, see LoadPolicyStrict.
+func LoadPolicyFromFileStrict(filename string) (*Policy, error) {
+	data, err := os.ReadFile(filepath.Clean(filename))
+	if err != nil {
+		return nil, fmt.Errorf("failed to read policy file: %w", err)
+	}
+	return LoadPolicyStrict(data)
 }
