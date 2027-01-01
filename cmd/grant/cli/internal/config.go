@@ -113,7 +113,9 @@ func loadPolicyConfig(configFile string) (*grant.Policy, error) {
 	// If config file is explicitly provided, it must exist and be valid
 	if configFile != "" {
 		if _, err := os.Stat(configFile); err == nil {
-			policy, err := grant.LoadPolicyFromFile(configFile)
+			// a file the user named is loaded strictly: an unknown key is an error here, where there is no
+			// discovery fallback to hide behind
+			policy, err := grant.LoadPolicyFromFileStrict(configFile)
 			if err == nil {
 				resolvedConfigPath = configFile
 			}
