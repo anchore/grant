@@ -157,7 +157,7 @@ func processConfigLine(result *strings.Builder, line string, fullConfig *FullCon
 	case "config:":
 		result.WriteString(line + " # Configuration file path (can be overridden with --config flag)\n")
 	case "format:":
-		result.WriteString(line + ` # Output format: "table" or "json" (default: "table")` + "\n")
+		result.WriteString(line + ` # Output format: "table", "json", or "csv" (default: "table")` + "\n")
 	case "quiet:":
 		result.WriteString(line + " # Suppress all non-essential output (default: false)\n")
 	case "verbose:":

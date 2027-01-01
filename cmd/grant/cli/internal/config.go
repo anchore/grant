@@ -189,10 +189,10 @@ ignore-concluded-licenses: false # Ignore concluded licenses and only consider d
 func ValidateConfig(config *Config) error {
 	// Validate output format
 	switch config.OutputFormat {
-	case "json", "table":
+	case "json", "table", "csv":
 		// Valid formats
 	default:
-		return fmt.Errorf("invalid output format: %s (must be 'json' or 'table')", config.OutputFormat)
+		return fmt.Errorf("invalid output format: %s (must be 'json', 'table', or 'csv')", config.OutputFormat)
 	}
 
 	// Validate policy
