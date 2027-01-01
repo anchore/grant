@@ -1,8 +1,10 @@
 package internal
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"sort"
 	"strings"
@@ -106,6 +108,35 @@ func (o *Output) OutputJSON(result *grant.RunResponse, outputFile string) error 
 	encoder := json.NewEncoder(writer)
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(result)
+}
+
+// OutputCSV outputs one row per package finding as CSV.
+func (o *Output) OutputCSV(result *grant.RunResponse) error {
+	return writeCSV(os.Stdout, result)
+}
+
+func writeCSV(w io.Writer, result *grant.RunResponse) error {
+	cw := csv.NewWriter(w)
+	if err := cw.Write([]string{"target", "package", "group", "type", "version", "decision", "licenses", "locations"}); err != nil {
+		return err
+	}
+	for _, target := range result.Run.Targets {
+		for _, pkg := range target.Evaluation.Findings.Packages {
+			licenses := make([]string, 0, len(pkg.Licenses))
+			for _, license := range pkg.Licenses {
+				licenses = append(licenses, license.ID)
+			}
+			row := []string{
+				target.Source.Ref, pkg.Name, pkg.Group, pkg.Type, pkg.Version, pkg.Decision,
+				strings.Join(licenses, ";"), strings.Join(pkg.Locations, ";"),
+			}
+			if err := cw.Write(row); err != nil {
+				return err
+			}
+		}
+	}
+	cw.Flush()
+	return cw.Error()
 }
 
 // OutputTable outputs the result as a formatted table
