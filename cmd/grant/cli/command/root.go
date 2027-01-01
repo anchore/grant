@@ -22,6 +22,7 @@ import (
 const (
 	formatJSON     = "json"
 	formatTable    = "table"
+	formatCSV      = "csv"
 	unknownLicense = "(unknown)"
 	noVersion      = "(no version)"
 	cmdName        = "grant"
@@ -111,6 +112,8 @@ func OutputResult(result *grant.RunResponse, format string) error {
 		return output.OutputJSON(result, "")
 	case formatTable:
 		return output.OutputTable(result)
+	case formatCSV:
+		return output.OutputCSV(result)
 	default:
 		return fmt.Errorf("unsupported output format: %s", format)
 	}
